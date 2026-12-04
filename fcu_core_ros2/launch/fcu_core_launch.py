@@ -33,6 +33,13 @@ def generate_launch_description():
                 'use_uwb': False,
                 'set_goal': False,
                 'simple_target': True,
+                # Startup offsets in FLU coordinates, metres (001 only).
+                'odom_init_x': 0.0,
+                'odom_init_y': 0.0,
+                'odom_init_z': 0.0,
+                'pos_init_x': 0.0,
+                'pos_init_y': 0.0,
+                'pos_init_z': 0.0,
             }
         ]
     )

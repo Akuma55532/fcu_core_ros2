@@ -649,7 +649,7 @@ int main(int argc, char **argv)
     auto odom004 = node->create_subscription<nav_msgs::msg::Odometry>("odom_global_004", 100, odom_global004_handler);
     auto odom005 = node->create_subscription<nav_msgs::msg::Odometry>("odom_global_005", 100, odom_global005_handler);
     auto odom006 = node->create_subscription<nav_msgs::msg::Odometry>("odom_global_006", 100, odom_global006_handler);
-    auto pos_cmd = node->create_subscription<quadrotor_msgs::msg::PositionCommand>("pos_cmd", 100, pos_cmd_handler);
+    auto pos_cmd = node->create_subscription<quadrotor_msgs::msg::PositionCommand>("/planning/pos_cmd", 100, pos_cmd_handler);
     auto mission_follow = node->create_subscription<std_msgs::msg::Float32MultiArray>("mission_follow", 100, follow_handler);
 
     mission_pub_001 = node->create_publisher<std_msgs::msg::Float32MultiArray>("~/mission_001", 100);

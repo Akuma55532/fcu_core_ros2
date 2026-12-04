@@ -5,6 +5,9 @@ class fcu_bridge_001 : public fcu_bridge
 {
 public:
     fcu_bridge_001(int id) : fcu_bridge(id) {}
+
+    // External odometry offset in its FLU frame, metres.
+    float odom_init_x_ = 0.0f, odom_init_y_ = 0.0f, odom_init_z_ = 0.0f;
     void flush_data() override {
       uint16_t length=rbGetCount(&mav_buf_send_);
       if(length>0){
@@ -117,9 +120,10 @@ public:
                   odom_pub.pose.pose.orientation.x=quaternion_odom[1];
                   odom_pub.pose.pose.orientation.y=quaternion_odom[2];
                   odom_pub.pose.pose.orientation.z=quaternion_odom[3];
-                  odom_pub.pose.pose.position.x=pose_.x*0.01;
-                  odom_pub.pose.pose.position.y=-pose_.y*0.01;
-                  odom_pub.pose.pose.position.z=pose_.z*0.01;
+                  // FCU position (FRU, centimetres) -> ROS map (FLU, metres).
+                  odom_pub.pose.pose.position.x=pose_.x*0.01+pos_init_x_;
+                  odom_pub.pose.pose.position.y=-pose_.y*0.01+pos_init_y_;
+                  odom_pub.pose.pose.position.z=pose_.z*0.01+pos_init_z_;
                   odom_pub.twist.twist.linear.x=position_.vx*0.01;
                   odom_pub.twist.twist.linear.y=-position_.vy*0.01;
                   odom_pub.twist.twist.linear.z=position_.vz*0.01;
@@ -203,7 +207,11 @@ public:
         time_odom_=rclcpp::Clock().now().seconds();
       }
 
-      Eigen::Vector3f position_map ((float)odom->pose.pose.position.x, -(float)odom->pose.pose.position.y, -(float)odom->pose.pose.position.z) ;
+      // Apply the FLU offset before converting to FRD for the FCU.
+      Eigen::Vector3f position_map (
+        (float)odom->pose.pose.position.x+odom_init_x_,
+        -((float)odom->pose.pose.position.y+odom_init_y_),
+        -((float)odom->pose.pose.position.z+odom_init_z_));
       float quaternion_odom[4]={(float)odom->pose.pose.orientation.w,
                                 (float)odom->pose.pose.orientation.x,
                                 (float)odom->pose.pose.orientation.y,
@@ -327,6 +335,21 @@ int main (int argc,char ** argv)
     fcu_bridge_instance->node->get_parameter("use_uwb", fcu_bridge_instance->use_uwb_);
     fcu_bridge_instance->node->get_parameter("set_goal", fcu_bridge_instance->set_goal_);
     fcu_bridge_instance->node->get_parameter("simple_target", fcu_bridge_instance->simple_target_);
+
+    // ROS 2 floating-point parameters are doubles; MAVLink positions are floats.
+    // Read once at startup, matching the ROS 1 bridge's offset semantics.
+    fcu_bridge_instance->odom_init_x_ = static_cast<float>(
+      fcu_bridge_instance->node->declare_parameter<double>("odom_init_x", 0.0));
+    fcu_bridge_instance->odom_init_y_ = static_cast<float>(
+      fcu_bridge_instance->node->declare_parameter<double>("odom_init_y", 0.0));
+    fcu_bridge_instance->odom_init_z_ = static_cast<float>(
+      fcu_bridge_instance->node->declare_parameter<double>("odom_init_z", 0.0));
+    fcu_bridge_instance->pos_init_x_ = static_cast<float>(
+      fcu_bridge_instance->node->declare_parameter<double>("pos_init_x", 0.0));
+    fcu_bridge_instance->pos_init_y_ = static_cast<float>(
+      fcu_bridge_instance->node->declare_parameter<double>("pos_init_y", 0.0));
+    fcu_bridge_instance->pos_init_z_ = static_cast<float>(
+      fcu_bridge_instance->node->declare_parameter<double>("pos_init_z", 0.0));
     
     fcu_bridge_instance->init();
 
