@@ -166,6 +166,7 @@ int fcu_bridge::serial_connect() {
     {
         return -1;
     }
+    return 0;
 }
 
 int fcu_bridge::wifi_connect() {
@@ -198,6 +199,7 @@ int fcu_bridge::wifi_connect() {
         return -1;
     }
     fcntl(socket_cli_, F_SETFL, flag | O_NONBLOCK);//设置为非阻塞态
+    return 0;
 }
 
 void fcu_bridge::mav_send_heartbeat(void){

@@ -146,5 +146,5 @@ g++ -std=c++14 -fsanitize=address,undefined -fno-sanitize-recover=all \
 
 `test_fcu_server_001_ros.py` 启动真实 server，并将全部话题重映射到独立测试名称，验证远程命令、
 任务、goal、原点确认、电池/GNSS/里程计遥测及解锁心跳；无需连接飞控，也不向实际控制话题发消息。
-该测试需要 ROS2 Humble 和 `rclpy`。当前开发环境的 TCP 测试及 Python/XML 语法检查已通过；
-ROS2 编译、节点联调和实机客户端互通需要在 Humble 环境继续验证。
+该测试需要 ROS2 Humble 和 `rclpy`。已在香橙派 5 Max 的 ARM64 / ROS2 Humble 环境完成
+`fcu_core` 编译，TCP 测试与 ROS2 隔离联调测试均通过；实际飞控和原远程客户端互通仍需验证。

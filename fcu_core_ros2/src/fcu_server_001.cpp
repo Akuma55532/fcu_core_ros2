@@ -10,7 +10,6 @@
 #include <chrono>
 #include <cmath>
 #include <functional>
-#include <iterator>
 #include <memory>
 #include <stdexcept>
 
@@ -201,7 +200,9 @@ private:
     if (!connection_.ready()) {return;}
     mavlink_battery_status_t status{};
     status.temperature = INT16_MAX;
-    std::fill(std::begin(status.voltages), std::end(status.voltages), UINT16_MAX);
+    for (size_t i = 0; i < MAVLINK_MSG_BATTERY_STATUS_FIELD_VOLTAGES_LEN; ++i) {
+      status.voltages[i] = UINT16_MAX;
+    }
     // Keep the legacy client's voltages[1] convention (pack voltage, mV).
     status.voltages[1] = std::isfinite(battery->voltage) ?
       static_cast<uint16_t>(std::max(0.0f, std::min(65534.0f, battery->voltage * 1000))) :
