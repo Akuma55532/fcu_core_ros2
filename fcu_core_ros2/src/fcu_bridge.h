@@ -51,9 +51,6 @@ public:
     bool set_goal_;
     bool simple_target_;
 
-    // FCU origin in ROS map (FLU), metres. Configured by fcu_bridge_001 only.
-    float pos_init_x_ = 0.0f, pos_init_y_ = 0.0f, pos_init_z_ = 0.0f;
-
 	int get_drone_;
     struct sockaddr_in drone_addr_;
     int socket_cli_;
@@ -294,7 +291,7 @@ void fcu_bridge::mav_send_target(float target_pos_x, float target_pos_y, float t
     }
     path_target.header.frame_id = "map";
     path_target.header.stamp = rclcpp::Clock().now();
-    // Keep the displayed target in map; apply the origin offset only on the wire.
+    // Display the FRU target in ROS map (FLU).
     odom_target.pose.position.x=target_pos_x;
     odom_target.pose.position.y=-target_pos_y;//FRU->FLU
     odom_target.pose.position.z=target_pos_z;
@@ -302,10 +299,10 @@ void fcu_bridge::mav_send_target(float target_pos_x, float target_pos_y, float t
     path_target.poses.push_back(odom_target);
     path_target_pub->publish(path_target);
     }
-    // Map target -> FCU target. Position targets use FRU, offsets use FLU.
-    set_position_target_local_ned.x=target_pos_x-pos_init_x_;
-    set_position_target_local_ned.y=target_pos_y+pos_init_y_;
-    set_position_target_local_ned.z=target_pos_z-pos_init_z_;
+    // Position targets use FRU coordinates.
+    set_position_target_local_ned.x=target_pos_x;
+    set_position_target_local_ned.y=target_pos_y;
+    set_position_target_local_ned.z=target_pos_z;
     set_position_target_local_ned.vx=target_vel_x;
     set_position_target_local_ned.vy=target_vel_y;
     set_position_target_local_ned.vz=target_vel_z;

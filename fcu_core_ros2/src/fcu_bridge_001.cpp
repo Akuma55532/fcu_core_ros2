@@ -121,9 +121,9 @@ public:
                   odom_pub.pose.pose.orientation.y=quaternion_odom[2];
                   odom_pub.pose.pose.orientation.z=quaternion_odom[3];
                   // FCU position (FRU, centimetres) -> ROS map (FLU, metres).
-                  odom_pub.pose.pose.position.x=pose_.x*0.01+pos_init_x_;
-                  odom_pub.pose.pose.position.y=-pose_.y*0.01+pos_init_y_;
-                  odom_pub.pose.pose.position.z=pose_.z*0.01+pos_init_z_;
+                  odom_pub.pose.pose.position.x=pose_.x*0.01;
+                  odom_pub.pose.pose.position.y=-pose_.y*0.01;
+                  odom_pub.pose.pose.position.z=pose_.z*0.01;
                   odom_pub.twist.twist.linear.x=position_.vx*0.01;
                   odom_pub.twist.twist.linear.y=-position_.vy*0.01;
                   odom_pub.twist.twist.linear.z=position_.vz*0.01;
@@ -344,12 +344,6 @@ int main (int argc,char ** argv)
       fcu_bridge_instance->node->declare_parameter<double>("odom_init_y", 0.0));
     fcu_bridge_instance->odom_init_z_ = static_cast<float>(
       fcu_bridge_instance->node->declare_parameter<double>("odom_init_z", 0.0));
-    fcu_bridge_instance->pos_init_x_ = static_cast<float>(
-      fcu_bridge_instance->node->declare_parameter<double>("pos_init_x", 0.0));
-    fcu_bridge_instance->pos_init_y_ = static_cast<float>(
-      fcu_bridge_instance->node->declare_parameter<double>("pos_init_y", 0.0));
-    fcu_bridge_instance->pos_init_z_ = static_cast<float>(
-      fcu_bridge_instance->node->declare_parameter<double>("pos_init_z", 0.0));
     
     fcu_bridge_instance->init();
 
