@@ -1,10 +1,22 @@
 #include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/battery_state.hpp>
+#include <cmath>
+#include <limits>
 #include "fcu_bridge.h"
 
 class fcu_bridge_001 : public fcu_bridge
 {
 public:
-    fcu_bridge_001(int id) : fcu_bridge(id) {}
+    fcu_bridge_001(int id) : fcu_bridge(id) {
+      armed_ = false;
+      get_gnss_origin_ = false;
+      gps_global_origin_ = {};
+      set_gps_global_origin_ = {};
+    }
+
+    rclcpp::Publisher<sensor_msgs::msg::BatteryState>::SharedPtr battery_state_pub_;
+    rclcpp::Subscription<sensor_msgs::msg::NavSatFix>::SharedPtr origin_sub_;
+    bool external_origin_ = false;
 
     // External odometry offset in its FLU frame, metres.
     float odom_init_x_ = 0.0f, odom_init_y_ = 0.0f, odom_init_z_ = 0.0f;
@@ -33,12 +45,16 @@ public:
                   RCLCPP_INFO(node->get_logger(),"%03d Received heartbeat time: %fs, voltage:%fV, current:%fA, sat:%d, gnss:%d",drone_id, rclcpp::Clock().now().seconds()-time_start_, (double)batt_.voltages[1]/1000, (double)batt_.current_battery/100, position_.hdg&0xFF, position_.hdg>>12);
                   if((heartbeat_.base_mode&MAV_MODE_FLAG_SAFETY_ARMED)==0){
                     armed_=false;
+                    cmd_pub.data=2001;
+                    command->publish(cmd_pub);
                   }else{
                     if(!armed_){
                       cmd_pub.data=1101;
                       command->publish(cmd_pub);
                     }
                     armed_=true;
+                    cmd_pub.data=2002;
+                    command->publish(cmd_pub);
                   }
                   if (offboard_ == false) {
                     batt_pub.data=(double)batt_.voltages[1]/1000;
@@ -48,6 +64,20 @@ public:
                   break;
                 case MAVLINK_MSG_ID_BATTERY_STATUS:
                   mavlink_msg_battery_status_decode(&msg_received_, &batt_);
+                  {
+                    sensor_msgs::msg::BatteryState battery_state;
+                    battery_state.header.stamp = node->now();
+                    battery_state.header.frame_id = "battery";
+                    const float unknown = std::numeric_limits<float>::quiet_NaN();
+                    battery_state.voltage = batt_.voltages[1] == UINT16_MAX ?
+                      unknown : static_cast<float>(batt_.voltages[1]) / 1000.0f;
+                    battery_state.current = batt_.current_battery == -1 ?
+                      unknown : static_cast<float>(batt_.current_battery) / 100.0f;
+                    battery_state.percentage = batt_.battery_remaining < 0 ?
+                      unknown : static_cast<float>(batt_.battery_remaining) / 100.0f;
+                    battery_state.present = true;
+                    battery_state_pub_->publish(battery_state);
+                  }
                   break;
                 case MAVLINK_MSG_ID_COMMAND_LONG:
                   mavlink_msg_command_long_decode(&msg_received_, &cmd_long_);
@@ -98,6 +128,7 @@ public:
                   gnss_pub.latitude = (double)position_.lat*1e-7;
                   gnss_pub.longitude = (double)position_.lon*1e-7;
                   gnss_pub.altitude = (double)position_.alt*1e-3;
+                  gnss_pub.status.service = position_.hdg;
                   gnss_global->publish(gnss_pub);
                   break;
                 case MAVLINK_MSG_ID_SET_GPS_GLOBAL_ORIGIN:
@@ -107,6 +138,8 @@ public:
                     set_gps_global_origin_.longitude==gps_global_origin_.longitude&&
                     set_gps_global_origin_.altitude==gps_global_origin_.altitude ){
                     get_gnss_origin_=true;
+                    cmd_pub.data=2003;
+                    command->publish(cmd_pub);
                   }
                   break;
                 case  MAVLINK_MSG_ID_GLOBAL_VISION_POSITION_ESTIMATE:
@@ -262,8 +295,26 @@ public:
           );
         }
     }
+    void originHandler(const sensor_msgs::msg::NavSatFix::SharedPtr gnss){
+      if (!std::isfinite(gnss->latitude) || std::abs(gnss->latitude) > 90.0 ||
+          !std::isfinite(gnss->longitude) || std::abs(gnss->longitude) > 180.0 ||
+          !std::isfinite(gnss->altitude) || gnss->altitude * 100 < INT32_MIN ||
+          gnss->altitude * 100 > INT32_MAX) {
+        return;
+      }
+      mavlink_message_t message;
+      gps_global_origin_ = {};
+      gps_global_origin_.latitude = static_cast<int32_t>(std::llround(gnss->latitude * 1e7));
+      gps_global_origin_.longitude = static_cast<int32_t>(std::llround(gnss->longitude * 1e7));
+      gps_global_origin_.altitude = static_cast<int32_t>(std::llround(gnss->altitude * 100));
+      get_gnss_origin_ = false;
+      external_origin_ = true;
+      mavlink_msg_set_gps_global_origin_encode(
+        mavlink_system_.sysid, mavlink_system_.compid, &message, &gps_global_origin_);
+      mavlink_send_msg(mav_chan_, &message);
+    }
     void gnssHandler(const sensor_msgs::msg::NavSatFix::SharedPtr gnss){
-      if(gnss->latitude==0.0f||gnss->longitude==0.0f||get_gnss_origin_){
+      if(gnss->latitude==0.0f||gnss->longitude==0.0f||get_gnss_origin_||external_origin_){
         return;
       }
       mavlink_message_t msg_gnss_origin;
@@ -351,6 +402,8 @@ int main (int argc,char ** argv)
 
     fcu_bridge_instance->cmd = fcu_bridge_instance->node->create_subscription<std_msgs::msg::Int16>(
       "~/command", 100, std::bind(&fcu_bridge_001::cmdHandler, fcu_bridge_instance, std::placeholders::_1));
+    fcu_bridge_instance->origin_sub_ = fcu_bridge_instance->node->create_subscription<sensor_msgs::msg::NavSatFix>(
+      "~/gnss_origin", 100, std::bind(&fcu_bridge_001::originHandler, fcu_bridge_instance, std::placeholders::_1));
     fcu_bridge_instance->gnss_sub = fcu_bridge_instance->node->create_subscription<sensor_msgs::msg::NavSatFix>(
       "gnss_global_001", 100, std::bind(&fcu_bridge_001::gnssHandler, fcu_bridge_instance, std::placeholders::_1));
     fcu_bridge_instance->odom_sub = fcu_bridge_instance->node->create_subscription<nav_msgs::msg::Odometry>(
@@ -367,6 +420,7 @@ int main (int argc,char ** argv)
     fcu_bridge_instance->command = fcu_bridge_instance->node->create_publisher<std_msgs::msg::Int16>("~/command", 100);
     fcu_bridge_instance->goal = fcu_bridge_instance->node->create_publisher<geometry_msgs::msg::PoseStamped>("~/goal_001", 100);
     fcu_bridge_instance->batt = fcu_bridge_instance->node->create_publisher<std_msgs::msg::Float32>("batt_now_001", 100);
+    fcu_bridge_instance->battery_state_pub_ = fcu_bridge_instance->node->create_publisher<sensor_msgs::msg::BatteryState>("~/battery_state", 100);
     
     std::this_thread::sleep_for(std::chrono::seconds(1));
 

@@ -1,11 +1,23 @@
 from launch import LaunchDescription
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
+from launch.launch_description_sources import PythonLaunchDescriptionSource
 from ament_index_python.packages import get_package_share_directory
 import os
 
 def generate_launch_description():
+
+    server_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(
+            get_package_share_directory('fcu_core'), 'launch', 'fcu_server_001_launch.py')),
+        condition=IfCondition(LaunchConfiguration('enable_server_001')),
+        launch_arguments={
+            'server_port': LaunchConfiguration('server_port'),
+            'server_heartbeat_timeout': LaunchConfiguration('server_heartbeat_timeout'),
+        }.items(),
+    )
 
     fcu_bridge_001_node = Node(
         package='fcu_core',
@@ -223,6 +235,10 @@ def generate_launch_description():
     
     # 创建并返回 launch 描述
     return LaunchDescription([
+        DeclareLaunchArgument('enable_server_001', default_value='true'),
+        DeclareLaunchArgument('server_port', default_value='10001'),
+        DeclareLaunchArgument('server_heartbeat_timeout', default_value='5.0'),
+        server_launch,
         fcu_bridge_001_node,
         fcu_bridge_002_node,
         fcu_bridge_003_node,

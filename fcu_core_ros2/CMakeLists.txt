@@ -24,6 +24,10 @@ add_executable(fcu_bridge_005 src/fcu_bridge_005.cpp)
 add_executable(fcu_bridge_006 src/fcu_bridge_006.cpp)
 add_executable(fcu_command src/fcu_command.cpp)
 add_executable(fcu_mission src/fcu_mission.cpp)
+add_executable(fcu_server_001 src/fcu_server_001.cpp)
+target_compile_features(fcu_server_001 PRIVATE cxx_std_14)
+ament_target_dependencies(fcu_server_001 rclcpp std_msgs sensor_msgs geometry_msgs nav_msgs)
+install(TARGETS fcu_server_001 DESTINATION lib/${PROJECT_NAME})
 
 find_path(SERIAL_INCLUDE_DIR serial/serial.h)
 find_library(SERIAL_LIBRARY serial)
@@ -158,6 +162,13 @@ install(DIRECTORY launch rviz
 
 
 if(BUILD_TESTING)
+  add_executable(test_fcu_server_connection test/test_fcu_server_connection.cpp)
+  target_compile_features(test_fcu_server_connection PRIVATE cxx_std_14)
+  add_test(NAME fcu_server_connection COMMAND test_fcu_server_connection)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  add_test(NAME fcu_server_001_ros
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/test_fcu_server_001_ros.py
+      $<TARGET_FILE:fcu_server_001>)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
   # comment the line when a copyright and license is added to all source files
