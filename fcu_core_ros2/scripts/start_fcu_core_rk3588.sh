@@ -8,8 +8,9 @@ if ! tr '\0' '\n' </proc/device-tree/compatible | grep -qx 'rockchip,rk3588'; th
 fi
 
 # 从脚本位置定位 fcu_core 工作空间，允许从任意目录启动。
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source /opt/ros/humble/setup.bash
-source "$HOME/ros_ws/install/setup.bash"
+source "$SCRIPT_DIR/../../../../install/setup.bash"
 export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}"
 
 # 沿用终端的 ROS 通信配置。launch、fcu_core 节点及其工作线程继承相同的 CPU 亲和性。
